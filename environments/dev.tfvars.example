@@ -1,0 +1,23 @@
+# Copy to dev.tfvars and adjust. The real file is gitignored on purpose.
+project_name = "eks-platform"
+environment  = "dev"
+aws_region   = "us-east-1"
+
+# Pin this once the cluster exists so upgrades are deliberate.
+# kubernetes_version = "1.31"
+
+vpc_cidr           = "10.30.0.0/16"
+az_count           = 3
+single_nat_gateway = true
+
+node_instance_types = ["m6i.large", "m5.large"]
+node_min_size       = 2
+node_desired_size   = 2
+node_max_size       = 5
+
+# Private API endpoint. To open it up, both lines are needed and the
+# CIDR list should be as narrow as you can make it.
+# cluster_endpoint_public_access       = true
+# cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"]
+
+log_retention_days = 30
