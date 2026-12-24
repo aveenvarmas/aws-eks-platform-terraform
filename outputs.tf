@@ -42,3 +42,8 @@ output "kubeconfig_command" {
   description = "Command that writes a kubeconfig entry for this cluster. Run it from somewhere that can reach the private endpoint."
   value       = "aws eks update-kubeconfig --region ${var.aws_region} --name ${aws_eks_cluster.main.name}"
 }
+
+output "cluster_access_entry_principals" {
+  description = "IAM principal ARNs granted Kubernetes access through access entries, by entry name. Empty means only the cluster creator has access."
+  value       = { for name, entry in aws_eks_access_entry.this : name => entry.principal_arn }
+}

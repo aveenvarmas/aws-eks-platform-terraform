@@ -46,6 +46,7 @@ flowchart TB
 | `network.tf` | VPC, public/private subnets across 3 AZs with load balancer discovery tags, NAT, route tables, restricted default security group, VPC flow logs |
 | `cluster.tf` | EKS cluster (private endpoint, KMS secrets encryption, all control plane log types), managed node group, vpc-cni / kube-proxy / coredns / EBS CSI managed addons |
 | `iam.tf` | Cluster role, node role, OIDC provider for IRSA, and the EBS CSI driver's own role scoped to its service account |
+| `access.tf` | EKS access entries and policy associations: who can administer the cluster, granted per IAM principal instead of through the aws-auth ConfigMap |
 | `variables.tf` | Typed, validated inputs with sane dev defaults |
 | `outputs.tf` | Cluster name and endpoint, OIDC issuer and provider ARN, subnet IDs, and the kubeconfig command |
 | `versions.tf` | Pinned Terraform and provider versions |
@@ -70,6 +71,16 @@ flowchart TB
   names the exact namespace and service account. Widening the node role
   gives every pod on the node those permissions, which is how a small
   compromise becomes a big one.
+- **Access entries, not aws-auth.** Who can administer the cluster is
+  declared in `cluster_access_entries` and granted through EKS access
+  entries with access policies, so grants are visible in the AWS API
+  and CloudTrail instead of living in a ConfigMap inside the cluster.
+  Nothing is granted by default beyond the cluster creator, whose admin
+  bootstrap is stated explicitly in `cluster.tf`. Each entry defaults
+  to the view-only policy, so a forgotten `policy_arn` grants read
+  access rather than admin, and validation keeps
+  `AmazonEKSClusterAdminPolicy` at cluster scope while team access can
+  be scoped down to named namespaces.
 - **Managed addons.** vpc-cni, kube-proxy, coredns and the EBS CSI driver
   are EKS managed addons, so their versions move with the cluster upgrade
   instead of being forgotten until they block one.
@@ -90,6 +101,9 @@ flowchart TB
 
 - Kubernetes secrets are encrypted with a customer-managed KMS key with
   rotation on, not the AWS-managed default.
+- The public API endpoint cannot be opened to the world: a precondition
+  rejects `0.0.0.0/0` in the allowlist, on top of requiring the
+  allowlist to exist at all.
 - The VPC default security group has its rules stripped. Nothing uses
   it, and a permissive group lying around gets attached by mistake
   eventually.

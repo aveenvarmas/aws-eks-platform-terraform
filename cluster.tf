@@ -34,6 +34,12 @@ resource "aws_eks_cluster" "main" {
 
   access_config {
     authentication_mode = "API_AND_CONFIG_MAP"
+
+    # Stated explicitly rather than inherited: the identity running
+    # Terraform gets cluster admin, and access.tf is where everyone
+    # else is granted access. Turning this off without an access entry
+    # for yourself locks you out of your own cluster.
+    bootstrap_cluster_creator_admin_permissions = true
   }
 
   enabled_cluster_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
@@ -49,6 +55,11 @@ resource "aws_eks_cluster" "main" {
     precondition {
       condition     = !var.cluster_endpoint_public_access || length(var.cluster_endpoint_public_access_cidrs) > 0
       error_message = "cluster_endpoint_public_access_cidrs must list at least one CIDR when the public endpoint is enabled. An unrestricted public API endpoint is not an option here."
+    }
+
+    precondition {
+      condition     = !contains(var.cluster_endpoint_public_access_cidrs, "0.0.0.0/0")
+      error_message = "cluster_endpoint_public_access_cidrs must not contain 0.0.0.0/0. Allowlist the narrowest CIDRs that work; the whole internet is not an allowlist."
     }
   }
 

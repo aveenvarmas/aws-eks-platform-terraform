@@ -21,3 +21,21 @@ node_max_size       = 5
 # cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"]
 
 log_retention_days = 30
+
+# Who can administer the cluster, through EKS access entries. Left unset,
+# only the identity that created the cluster has access. Replace the
+# example account ID with real IAM role ARNs.
+# cluster_access_entries = {
+#   platform_admin = {
+#     principal_arn = "arn:aws:iam::111122223333:role/platform-admin"
+#     policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+#   }
+#   app_team = {
+#     principal_arn = "arn:aws:iam::111122223333:role/app-team"
+#     policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy"
+#     access_scope = {
+#       type       = "namespace"
+#       namespaces = ["app"]
+#     }
+#   }
+# }

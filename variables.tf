@@ -137,3 +137,56 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "cluster_access_entries" {
+  description = "IAM principals granted Kubernetes access through EKS access entries, keyed by a short name. Empty by default: until entries are added here, only the identity that created the cluster can administer it. Each entry pairs a principal with one EKS access policy, scoped to the whole cluster or to named namespaces. The default policy is view-only, so forgetting policy_arn grants read access, not admin."
+  type = map(object({
+    principal_arn     = string
+    policy_arn        = optional(string, "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy")
+    kubernetes_groups = optional(list(string), [])
+    access_scope = optional(object({
+      type       = optional(string, "cluster")
+      namespaces = optional(list(string), [])
+    }), {})
+  }))
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for entry in values(var.cluster_access_entries) :
+      can(regex("^arn:aws:iam::[0-9]{12}:(role|user)/.+", entry.principal_arn))
+    ])
+    error_message = "Each principal_arn must be an IAM role or user ARN, for example arn:aws:iam::111122223333:role/platform-admin."
+  }
+
+  validation {
+    condition = alltrue([
+      for entry in values(var.cluster_access_entries) :
+      contains([
+        "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+        "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminPolicy",
+        "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy",
+        "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy",
+      ], entry.policy_arn)
+    ])
+    error_message = "policy_arn must be one of the EKS access policies: AmazonEKSClusterAdminPolicy, AmazonEKSAdminPolicy, AmazonEKSEditPolicy or AmazonEKSViewPolicy."
+  }
+
+  validation {
+    condition = alltrue([
+      for entry in values(var.cluster_access_entries) :
+      contains(["cluster", "namespace"], entry.access_scope.type) &&
+      (entry.access_scope.type == "namespace" ? length(entry.access_scope.namespaces) > 0 : length(entry.access_scope.namespaces) == 0)
+    ])
+    error_message = "access_scope.type must be cluster or namespace. Namespaces are required for a namespace scope and must be empty for a cluster scope."
+  }
+
+  validation {
+    condition = alltrue([
+      for entry in values(var.cluster_access_entries) :
+      entry.policy_arn != "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy" ||
+      entry.access_scope.type == "cluster"
+    ])
+    error_message = "AmazonEKSClusterAdminPolicy only works at cluster scope. Use AmazonEKSAdminPolicy or AmazonEKSEditPolicy for namespace-scoped access."
+  }
+}
